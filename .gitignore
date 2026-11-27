@@ -1,0 +1,28 @@
+# Third-party SDK (redistribution not allowed by its readme) — provided locally
+/sdk/
+
+# Build outputs
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+*.asi
+*.dll
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.obj
+
+# Runtime / diagnostic logs
+*.log
+
+# IDE local settings (CLion regenerates the project from CMakeLists.txt)
+/.idea/
+/.vs/
+*.user
+CMakeUserPresets.json
+
+# OS
+Thumbs.db
+desktop.ini

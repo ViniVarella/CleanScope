@@ -1,0 +1,57 @@
+# CleanScope clang-tidy profile (used by CLion and by the command line).
+# Exclusions are deliberate; each one is justified below.
+#
+#  modernize-use-trailing-return-type     style preference, not adopted
+#  readability-identifier-length          short names (s, c, d) are idiomatic in tight scopes
+#  readability-magic-numbers /            protocol hashes, buffer sizes and formats are named
+#  cppcoreguidelines-avoid-magic-numbers    where they carry meaning
+#  readability-braces-around-statements   single-line guard clauses ("if (!x) return ...") are the house style
+#  readability-uppercase-literal-suffix   style only
+#  cppcoreguidelines-pro-type-vararg      std::snprintf into fixed buffers: no per-frame allocation (NFR-02)
+#  cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+#  cppcoreguidelines-pro-bounds-pointer-arithmetic,
+#  cppcoreguidelines-pro-bounds-constant-array-index,
+#  cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
+#  cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays
+#                                         fixed buffers passed to C/Win32 APIs; indices are
+#                                         bounds-checked explicitly (.at() would throw in noexcept code)
+#  cppcoreguidelines-avoid-do-while       do { } while (0) is the safe idiom for statement-like macros (tests)
+#  bugprone-easily-swappable-parameters   noisy for (double now, double us)-style signatures
+#  misc-include-cleaner                   does not understand the SDK's umbrella headers
+#  misc-non-private-member-variables-in-classes  test mocks/sinks expose counters on purpose
+#  readability-simplify-boolean-expr      triggered inside CHECK(!(...)) macro expansions
+#  readability-trailing-comma             style only; fires on the outer brace of std::array{{...}}
+#  readability-function-cognitive-complexity is kept at the default threshold (25); macro
+#                                         expansions (CHECK) are ignored so tests are measured fairly
+Checks: >
+  -*,
+  bugprone-*,
+  cppcoreguidelines-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  misc-*,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -readability-braces-around-statements,
+  -readability-uppercase-literal-suffix,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
+  -cppcoreguidelines-avoid-c-arrays,
+  -modernize-avoid-c-arrays,
+  -cppcoreguidelines-avoid-do-while,
+  -bugprone-easily-swappable-parameters,
+  -misc-include-cleaner,
+  -misc-non-private-member-variables-in-classes,
+  -readability-simplify-boolean-expr,
+  -readability-trailing-comma
+WarningsAsErrors: ''
+HeaderFilterRegex: '.*[\\/](src|tests)[\\/].*'
+CheckOptions:
+  - key: readability-function-cognitive-complexity.IgnoreMacros
+    value: 'true'
