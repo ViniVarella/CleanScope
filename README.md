@@ -1,32 +1,32 @@
 # CleanScope
 
-Mod ASI para Red Dead Redemption 2 (PC, modo história) cujo objetivo é ocultar **somente** o ponto central redundante do HUD enquanto o jogador olha pela luneta de uma arma, preservando a cruz da luneta e todo o resto. A especificação completa (fonte de verdade) está em [SPEC.md](SPEC.md).
+ASI mod for Red Dead Redemption 2 (PC, story mode) whose goal is to hide **only** the redundant center dot of the HUD while the player looks through a weapon scope, keeping the scope crosshair and everything else intact. The full specification (source of truth) is in [SPEC.md](SPEC.md).
 
-> **Estado atual: M1 — build de diagnóstico.** O plugin apenas observa o jogo e grava `CleanScope.log`. Ele **não altera** HUD, controles, câmera ou armas. A ocultação só será desenvolvida depois que a detecção da luneta for validada no jogo.
+> **Current status: M1 — diagnostic build.** The plugin only observes the game and writes `CleanScope.log`. It does **not** change the HUD, controls, camera or weapons. Hiding will only be developed after scope detection has been validated in game.
 
-## Requisitos
+## Requirements
 
-- Windows x64; RDR2 PC com Script Hook RDR2 e ASI loader já instalados (não fornecidos aqui).
-- Para compilar: Visual Studio Build Tools (MSVC x64) + Windows SDK, CMake ≥ 3.24, Ninja (os do CLion servem).
-- SDK oficial do Script Hook RDR2 (https://www.dev-c.com/rdr2/scripthookrdr2/) extraído em `sdk/` (contendo `inc/` e `lib/ScriptHookRDR2.lib`) ou em outro lugar indicado por `SCRIPT_HOOK_RDR2_SDK`. O SDK não pode ser redistribuído e está no `.gitignore`.
+- Windows x64; RDR2 PC with Script Hook RDR2 and an ASI loader already installed (not provided here).
+- To build: Visual Studio Build Tools (MSVC x64) + Windows SDK, CMake ≥ 3.24, Ninja (the ones bundled with CLion work).
+- Official Script Hook RDR2 SDK (https://www.dev-c.com/rdr2/scripthookrdr2/) extracted into `sdk/` (containing `inc/` and `lib/ScriptHookRDR2.lib`) or elsewhere, pointed to by `SCRIPT_HOOK_RDR2_SDK`. The SDK must not be redistributed and is listed in `.gitignore`.
 
-## Opções CMake
+## CMake options
 
-| Opção | Padrão | Função |
+| Option | Default | Purpose |
 |---|---|---|
-| `SCRIPT_HOOK_RDR2_SDK` | `<projeto>/sdk` | Raiz do SDK |
-| `CLEANSCOPE_BUILD_PLUGIN` | ON no Windows | Compila `CleanScope.asi` |
-| `CLEANSCOPE_BUILD_TESTS` | ON | Testes da política (sem SDK/jogo) |
-| `CLEANSCOPE_DIAGNOSTICS` | ON | Log de diagnóstico (somente protótipos) |
-| `CLEANSCOPE_ENABLE_EXPERIMENTAL_HUD` | OFF | Bloqueado até o gate M1 (configuração falha se ON) |
+| `SCRIPT_HOOK_RDR2_SDK` | `<project>/sdk` | SDK root |
+| `CLEANSCOPE_BUILD_PLUGIN` | ON on Windows | Builds `CleanScope.asi` |
+| `CLEANSCOPE_BUILD_TESTS` | ON | Policy tests (no SDK/game) |
+| `CLEANSCOPE_DIAGNOSTICS` | ON | Diagnostic log (prototypes only) |
+| `CLEANSCOPE_ENABLE_EXPERIMENTAL_HUD` | OFF | Blocked until the M1 gate (configuration fails if ON) |
 
 ## Build
 
 ### CLion
 
-Settings > Build, Execution, Deployment > Toolchains: **Visual Studio** (Build Tools 2026), arquitetura **amd64**. Em CMake, crie um perfil **Release** (gerador Ninja). Se o SDK não estiver em `sdk/`, adicione `-DSCRIPT_HOOK_RDR2_SDK=<caminho>` às opções do CMake. Confirme na saída do CMake que o compilador é `MSVC` (não MinGW). Alvos: `CleanScope` (plugin) e `scope_policy_tests`.
+Settings > Build, Execution, Deployment > Toolchains: **Visual Studio** (Build Tools 2026), architecture **amd64**. Under CMake, create a **Release** profile (Ninja generator). If the SDK is not in `sdk/`, add `-DSCRIPT_HOOK_RDR2_SDK=<path>` to the CMake options. Check in the CMake output that the compiler is `MSVC` (not MinGW). Targets: `CleanScope` (plugin) and `scope_policy_tests`.
 
-### Linha de comando (Developer PowerShell / Prompt x64)
+### Command line (x64 Developer PowerShell / Command Prompt)
 
 ```bat
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -34,7 +34,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Somente os testes, sem SDK:
+Tests only, without the SDK:
 
 ```bat
 cmake -S . -B build-tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLEANSCOPE_BUILD_PLUGIN=OFF
@@ -42,38 +42,38 @@ cmake --build build-tests
 ctest --test-dir build-tests --output-on-failure
 ```
 
-Verificar o binário: `dumpbin /headers build\CleanScope.asi` (esperado `8664 machine (x64)`, `DLL`) e `dumpbin /dependents build\CleanScope.asi` (esperado só `ScriptHookRDR2.dll`, `VERSION.dll`, `KERNEL32.dll`; o runtime VC++ é estático, não há redistribuível necessário).
+Check the binary: `dumpbin /headers build\CleanScope.asi` (expected `8664 machine (x64)`, `DLL`) and `dumpbin /dependents build\CleanScope.asi` (expected only `ScriptHookRDR2.dll`, `VERSION.dll`, `KERNEL32.dll`; the VC++ runtime is linked statically, so no redistributable is needed).
 
-## Instalação (manual)
+## Installation (manual)
 
-1. Feche o jogo. Desative o `WeaponScope.asi` antigo (Scope and Reticle Upgrades) e, se houver, o complemento LML de retículo. Não remova outros mods nem o loader.
-2. Copie **apenas** `CleanScope.asi` para a pasta do `RDR2.exe`.
-3. Abra somente o modo história. O log `CleanScope.log` é criado ao lado do `.asi` e sobrescrito a cada sessão (máx. 2 MiB).
+1. Close the game. Disable the old `WeaponScope.asi` (Scope and Reticle Upgrades) and, if present, its LML reticle add-on. Do not remove other mods or the loader.
+2. Copy **only** `CleanScope.asi` into the folder that contains `RDR2.exe`.
+3. Launch story mode only. `CleanScope.log` is created next to the `.asi` and overwritten every session (max. 2 MiB).
 
 ## Rollback
 
-Feche o jogo, apague `CleanScope.asi` e `CleanScope.log`, inicie novamente. Nenhum save, configuração ou arquivo do jogo é alterado pelo mod.
+Close the game, delete `CleanScope.asi` and `CleanScope.log`, start again. The mod changes no save, setting or game file.
 
-## Estrutura
+## Layout
 
 ```
-src/scope_policy.*   decisão pura (sem SDK), estado tri-valorado com "desconhecido"
-src/game_bridge.*    único ponto que chama natives (SnapshotReader; somente leitura no M1)
-src/diagnostics.*    StateChangeLogger (log por mudança, LineRateLimiter) e PerfReporter
-src/entry.cpp        DllMain/ScriptMain no padrão dos samples do SDK
-tests/               CTest da política e do diagnóstico
-docs/                PREFLIGHT, NATIVE_EVIDENCE, VALIDATION, PROMPT_CLAUDE_CODE (prompt da sessão)
-.clang-tidy          perfil de qualidade (CLion usa automaticamente)
+src/scope_policy.*   pure decision (no SDK), tri-state values with "unknown"
+src/game_bridge.*    the only code that calls natives (SnapshotReader; read-only in M1)
+src/diagnostics.*    StateChangeLogger (change-driven log, LineRateLimiter) and PerfReporter
+src/entry.cpp        DllMain/ScriptMain following the SDK samples
+tests/               CTest suite for the policy and diagnostics
+docs/                PREFLIGHT, NATIVE_EVIDENCE, VALIDATION, PROMPT_CLAUDE_CODE (session prompt)
+.clang-tidy          quality profile (picked up by CLion automatically)
 ```
 
-Análise estática: o CLion aplica o `.clang-tidy` do repositório. Pela linha de comando: `clang-tidy -p <build com CMAKE_EXPORT_COMPILE_COMMANDS=ON> src/*.cpp tests/*.cpp`.
+Static analysis: CLion applies the repository `.clang-tidy`. From the command line: `clang-tidy -p <build dir configured with CMAKE_EXPORT_COMPILE_COMMANDS=ON> src/*.cpp tests/*.cpp`.
 
-## Limitações conhecidas
+## Known limitations
 
-- Sem efeito visual ainda (M1). Requisitos FR-02/FR-05 pendentes.
-- Roda de armas e binóculos/câmera ainda não têm sinal validado; a política bloqueia qualquer mutação enquanto forem desconhecidos.
-- Apenas modo história. Não use em Red Dead Online/RedM.
+- No visual effect yet (M1). Requirements FR-02/FR-05 are pending.
+- The weapon wheel and binoculars/camera have no validated signal yet; the policy blocks any mutation while they are unknown.
+- Story mode only. Do not use in Red Dead Online/RedM.
 
-## Licença
+## License
 
-Código próprio sob a licença MIT — veja [LICENSE](LICENSE). O SDK e o runtime do Script Hook RDR2 pertencem aos seus autores, têm licença própria (redistribuição proibida) e **não** fazem parte deste repositório: baixe o SDK no site oficial e extraia em `sdk/`.
+Original code is released under the MIT license — see [LICENSE](LICENSE). The Script Hook RDR2 SDK and runtime belong to their authors, have their own license (redistribution prohibited) and are **not** part of this repository: download the SDK from the official site and extract it into `sdk/`.
