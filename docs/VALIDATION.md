@@ -4,13 +4,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.1.1 — **M1 diagnostic, revision 2** (read-only; no HUD effect compiled in; guards derived from M1 run 1) |
+| Version | 0.1.2 — **M1 diagnostic, revision 3** (read-only; no HUD effect compiled in; guards from M1 run 1; log tag fix from run 2) |
 | Artifact | `build/CleanScope.asi` (Release x64, static CRT) |
-| SHA-256 | `E400C08AA3AE096AB9105014CA274D5E7CF8BF3153362AEBE6E4D2DE0088B2D3` (build of 2026-11-27; changes on every relink because the MSVC linker embeds a timestamp) |
+| SHA-256 | `98AF770F58FFD03595DA7E6E3EBB0B1C4D8C1B4969BFD11CB5CD246D07DA8E7A` (build of 2026-11-27; changes on every relink because the MSVC linker embeds a timestamp) |
 | Toolchain | MSVC 19.52.37029 (Build Tools 2026), CMake 4.4.2, Ninja 1.13.2, Script Hook RDR2 SDK 1.0.1207.73 |
 | Game / runtime | RDR2 **1.0.1491.50** (Steam), Script Hook RDR2 runtime **1.0.0.1** (from `CleanScope.log`; SDK `getGameVersion()` = 0) |
 | Other mods | enRAGE + ASI loader (versions not recorded) |
-| Input | Controller only in run 1; keyboard/mouse not tested yet |
+| Input | Run 1: controller. Run 2: controller + keyboard/mouse (D04 step) |
 
 ## Automated tests
 
@@ -22,6 +22,7 @@
 | 2026-11-27 (audit) | `build` and `build-tests`, Release | `78 checks, 0 failures` — PASS |
 | 2026-11-27 (Clean Code review) | `build` and `build-tests`, Release | `444 checks, 0 failures` — PASS (33 tests; includes `TickTimer`/rate-limiter boundaries, log layout and field-table uniqueness) |
 | 2026-11-27 (0.1.1, M1 guards) | `build`, Release | `503 checks, 0 failures` — PASS (43 tests; adds `signal_rules` and scenarios replayed from the M1 run 1 log); clang-tidy 0; no HUD-mutating native in the binary |
+| 2026-11-27 (0.1.2, log tag fix) | `build`, Release | `507 checks, 0 failures` — PASS (44 tests; `0 <-> ?` is no longer tagged as a scope enter/exit); clang-tidy 0; no HUD-mutating native in the binary |
 
 Unit tests do not prove how the natives behave.
 
@@ -119,6 +120,40 @@ Replace `CleanScope.asi` in the game folder with the new build (the log of run 1
 3. Binoculars: look through them for a few seconds.
 4. Repeat D04 (normal aim ↔ scope without releasing aim) with **keyboard/mouse**.
 5. A cutscene or dialogue, and fast travel or death/reload.
+
+## M1 run 2 — results (2026-11-27)
+
+Build 0.1.1, ~5.5 min, 302 log lines, same game/runtime as run 1. Raw log archived in [`evidence/m1-run2-cleanscope-log.txt`](evidence/m1-run2-cleanscope-log.txt) (SHA-256 `098A93E9070E012CB6C11D2A8A05BDC69DE3BBAEE9EBBC92FD5C97F2EEE8441F`; contains no personal data).
+
+| Step | Evidence | Result |
+|---|---|---|
+| 1. Dead Eye inside the scope | 4 activations (t=57.7, 225.7, 232.9, 257.7 s) with `SCOPE=1`, `fpaim=1`, FOV 19.46 (Lancaster scope) for the whole Dead Eye; the scope view is kept, as the user reported | **Detected.** Policy blocks with `dead_eye_not_validated` → vanilla until M2 validates a backend that preserves the Dead Eye marks (FR-05). Resolves F5 |
+| 2. Wheel from the scope | t=77.7–83.5 and 87.2–91.0 s: `SCOPE=1` throughout, `wheel=1` on every browse line; after closing, `shadow=eligible` again while still scoped | **PASS** (`weapon_wheel`). The item wheel also sets `wheel=1` (t=241–251, 299–333 s) |
+| 3. Binoculars | t=102.4–113.1 s: `SCOPE=1`, `optic=1` | **PASS** (`non_weapon_optic`) |
+| 4. Normal aim ↔ scope (keyboard/mouse) | t=128–145 and 210–212 s: enter/exit on the FOV switch 33.25 ↔ 19.46, scope camera within one frame | **PASS** |
+| 5. Death and transitions | t=271.5 s death (`dead=1`, player invalid, fields `?`), then fades and loss of control until ~291.6 s | **PASS** (`player_invalid`, `screen_faded`, `transition`, `no_control`) |
+
+`shadow=eligible` (24 lines) appeared **only** with the Lancaster in its scope view, with no wheel open and no Dead Eye. No false positive. Performance unchanged (p95 15 µs).
+
+Defect found: the log tagged `SCOPE=0 → ?` (death while not scoped, t=271.472) and `? → 0` as `SCOPE_EXIT`. Cosmetic only (decisions never use tags); fixed in 0.1.2 with a test.
+
+### M1 gate decision
+
+| Item | Status |
+|---|---|
+| Weapon-scope detection (Lancaster, Rolling Block), controller and keyboard/mouse | **PASS** |
+| Binoculars, photo camera, bow, Eagle Eye | **PASS** (blocked / never eligible) |
+| Weapon and item wheel opened from the scope | **PASS** (blocked) |
+| Dead Eye inside the scope | **Detected and blocked** — hiding there is an M2 question |
+| Death, fades, loss of control; pause (script stops) | **PASS** |
+| enRAGE, wheel behavior, performance | **PASS** (user report in run 1; p95 ≤ 15 µs in both runs) |
+
+**M1 gate: PASS** — scope detection is consistent in every relevant situation tested, with no regression reported. Residual risks carried into M2:
+
+- The diagnostic log is change-driven, so it cannot prove that `wheel` turns on in the **exact frame** the wheel appears; M2 must check visually that the dot never disappears with the wheel on screen.
+- Only the two optics seen in game are recognized (binoculars `0xF6687C5A`, camera `0xC3662B7D`).
+- Dead Eye inside the scope stays vanilla unless M2 proves a backend that keeps every Dead Eye mark.
+- Cutscenes and fast travel were not exercised separately from the death/respawn sequence.
 
 **Send:** `CleanScope.log` + the ordered list of actions + visual observations (and screenshots if possible).
 

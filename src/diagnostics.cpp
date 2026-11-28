@@ -18,8 +18,12 @@
 namespace cleanscope {
 
 const char* scope_tag(const GameSnapshot* previous, const GameSnapshot& current) noexcept {
-    if (previous == nullptr || previous->weapon_scope_view == current.weapon_scope_view) return "STATE";
-    return current.weapon_scope_view == Tri::True ? "SCOPE_ENTER" : "SCOPE_EXIT";
+    // Only a change into or out of a confirmed scope view is tagged; 0 <-> ? is not an
+    // enter/exit (e.g. the player becoming invalid on death while not scoped).
+    const bool was_in_scope = previous != nullptr && previous->weapon_scope_view == Tri::True;
+    const bool is_in_scope = current.weapon_scope_view == Tri::True;
+    if (previous == nullptr || was_in_scope == is_in_scope) return "STATE";
+    return is_in_scope ? "SCOPE_ENTER" : "SCOPE_EXIT";
 }
 
 namespace {

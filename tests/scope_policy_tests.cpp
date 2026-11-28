@@ -350,6 +350,16 @@ void test_scope_tag() {
     CHECK(std::strcmp(scope_tag(&out_of_scope, in_scope), "SCOPE_ENTER") == 0);
 }
 
+void test_scope_tag_ignores_unknown_outside_scope() { // M1 run 2, t=271.472: death while not scoped
+    const GameSnapshot out_of_scope = eligible_with(&GameSnapshot::weapon_scope_view, Tri::False);
+    const GameSnapshot unknown = eligible_with(&GameSnapshot::weapon_scope_view, Tri::Unknown);
+    const GameSnapshot in_scope = eligible_scope_view();
+    CHECK(std::strcmp(scope_tag(&out_of_scope, unknown), "STATE") == 0);
+    CHECK(std::strcmp(scope_tag(&unknown, out_of_scope), "STATE") == 0);
+    CHECK(std::strcmp(scope_tag(&in_scope, unknown), "SCOPE_EXIT") == 0);
+    CHECK(std::strcmp(scope_tag(&unknown, in_scope), "SCOPE_ENTER") == 0);
+}
+
 // ---------------------------------------------------------------------------
 // Rate limiter and state-change logger
 // ---------------------------------------------------------------------------
@@ -408,7 +418,7 @@ void test_logger_flicker_guard_reports_dropped_lines() {
     s.weapon_scope_view = Tri::Unknown; // next window: summary + the new line
     logger.observe(TickStamp{1.6, 100}, s, Decision{});
     CHECK(sink.lines == kMaxLinesPerSecond + 2);
-    CHECK(sink.last_starts_with("SCOPE_EXIT"));
+    CHECK(sink.last_starts_with("STATE")); // last state was out of scope: 0 -> ? is not an exit
 }
 
 // ---------------------------------------------------------------------------
@@ -548,6 +558,7 @@ int main() {
     test_state_line_with_null_tag_uses_state();
     test_state_line_prints_camera_floats_when_valid();
     test_scope_tag();
+    test_scope_tag_ignores_unknown_outside_scope();
     test_rate_limiter_caps_lines_per_window();
     test_rate_limiter_window_boundary();
     test_logger_writes_first_observation();

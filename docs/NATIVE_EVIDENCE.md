@@ -72,4 +72,6 @@ Loader API (not natives): `scriptRegister`, `scriptUnregister`, `scriptWait` (`W
 4. Yes: both 0 throughout story mode.
 5. `ctrl` = 0 during the load fade-in; cutscenes/dialogues not tested yet; the wheel does not change `ctrl`.
 
-Still open: Dead Eye **inside** the scope (VALIDATION F5) and whether `fpaim` stays 1 there; whether `wheelsel` changes on the very frame the wheel opens (one-frame lag would matter only once an effect exists — check in M2).
+Run 2 answered the Dead Eye question: inside the scope, `_IS_PLAYER_IN_SCOPE` and `fpaim` both stay 1 and the scope camera is kept (FOV 19.46) for the whole Dead Eye; `_IS_SPECIAL_ABILITY_ACTIVE` = 1 at the same time. The item wheel also makes `_HUD_GET_INVENTORY_WHEEL_CURRENTLY_HIGHLIGHTED` non-zero.
+
+Still open: whether `wheelsel` changes on the very frame the wheel appears (one-frame lag would matter only once an effect exists — check visually in M2).
