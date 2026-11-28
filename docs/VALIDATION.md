@@ -4,12 +4,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.1.0 — **M1 diagnostic** (read-only; no HUD effect compiled in) |
+| Version | 0.1.1 — **M1 diagnostic, revision 2** (read-only; no HUD effect compiled in; guards derived from M1 run 1) |
 | Artifact | `build/CleanScope.asi` (Release x64, static CRT) |
-| SHA-256 | `8ABE793B491C9322D358D4AFB56C116A8FEA4AAA300C7A07C1946B764EECE2B4` (build of 2026-11-27 after the Clean Code review; changes on every relink because the MSVC linker embeds a timestamp) |
+| SHA-256 | `E400C08AA3AE096AB9105014CA274D5E7CF8BF3153362AEBE6E4D2DE0088B2D3` (build of 2026-11-27; changes on every relink because the MSVC linker embeds a timestamp) |
 | Toolchain | MSVC 19.52.37029 (Build Tools 2026), CMake 4.4.2, Ninja 1.13.2, Script Hook RDR2 SDK 1.0.1207.73 |
-| Game / runtime | **to be filled in** — copy `host_exe_version` and `scripthook_version` from the first 2 lines of `CleanScope.log` |
-| Other mods | **to be filled in** (enRAGE, ASI loader version, …) |
+| Game / runtime | RDR2 **1.0.1491.50** (Steam), Script Hook RDR2 runtime **1.0.0.1** (from `CleanScope.log`; SDK `getGameVersion()` = 0) |
+| Other mods | enRAGE + ASI loader (versions not recorded) |
+| Input | Controller only in run 1; keyboard/mouse not tested yet |
 
 ## Automated tests
 
@@ -20,6 +21,7 @@
 | 2026-11-27 | Debug, with SDK (temporary dir) | PASS |
 | 2026-11-27 (audit) | `build` and `build-tests`, Release | `78 checks, 0 failures` — PASS |
 | 2026-11-27 (Clean Code review) | `build` and `build-tests`, Release | `444 checks, 0 failures` — PASS (33 tests; includes `TickTimer`/rate-limiter boundaries, log layout and field-table uniqueness) |
+| 2026-11-27 (0.1.1, M1 guards) | `build`, Release | `503 checks, 0 failures` — PASS (43 tests; adds `signal_rules` and scenarios replayed from the M1 run 1 log); clang-tidy 0; no HUD-mutating native in the binary |
 
 Unit tests do not prove how the natives behave.
 
@@ -60,21 +62,63 @@ The refactor introduced an `snprintf` with a non-literal format (`clang-diagnost
 
 **How to record:** note the approximate time / order of each action. Stand still for ~2 s between actions so the blocks are separated in the log. For each step, note what you saw on screen (center dot visible? crosshair visible?).
 
-| ID | Action | What to look for in the log | Result |
+| ID | Action | What to look for in the log | Run 1 (0.1.0, controller) |
 |---|---|---|---|
-| D01 | Load a save, walk, draw/holster a weapon | `story=1`, `pvalid=1`, `ctrl=1`, `SCOPE=0`; `weapon` changes | NOT RUN |
-| D02 | Revolver: aim in third person and release | `freeaim` 1/0, `SCOPE=0` | NOT RUN |
-| D03 | First person / iron sights without a scope: aim | `fpaim`/`fullfp`, `SCOPE=0` | NOT RUN |
-| D04 | Rifle with a toggleable scope: normal aim → scope → normal, **without releasing aim**; repeat 3× | `SCOPE_ENTER`/`SCOPE_EXIT` exactly at the switches | NOT RUN |
-| D05 | Sniper rifle (Rolling Block/Carcano, if available): aim, change zoom, release | `SCOPE=1` for the whole scope view; `zoom`/`fov` | NOT RUN |
-| D06 | Binoculars; photo camera (if available); bow | Expected `SCOPE=0`. If `SCOPE=1`, note it — this is critical | NOT RUN |
-| D07 | While scoped, open the weapon wheel, switch weapon, close; then open/close without switching | `wheelsel`, `SCOPE`, `ctrl` on open/close | NOT RUN |
-| D08 | Quick weapon switch (without the wheel) while scoped | `SCOPE`/`weapon` sequence | NOT RUN |
-| D09 | Dead Eye outside the scope; then Dead Eye inside the scope, mark and shoot; exit | `deadeye` and `SCOPE` | NOT RUN |
-| D10 | Eagle Eye | `eagle`=1? `deadeye`=0? | NOT RUN |
-| D11 | Pause/map; cutscene/dialogue; fast travel or death/reload | `pause`, `ctrl`, `faded`, `fading`, `load` | NOT RUN |
-| D12 | Keyboard/mouse and controller (repeat D04 with the other device) | same sequence | NOT RUN |
-| D13 | ~10 min of normal play with enRAGE | no visual regression; `PERF` lines (p95) | NOT RUN |
+| D01 | Load a save, walk, draw/holster a weapon | `story=1`, `pvalid=1`, `ctrl=1`, `SCOPE=0`; `weapon` changes | PASS |
+| D02 | Revolver: aim in third person and release | `freeaim` 1/0, `SCOPE=0` | PASS (Schofield) |
+| D03 | First person / iron sights without a scope: aim | `fpaim`/`fullfp`, `SCOPE=0` | PASS (`fullfp=1`, `SCOPE=0`) |
+| D04 | Rifle with a toggleable scope: normal aim → scope → normal, **without releasing aim**; repeat 3× | `SCOPE_ENTER`/`SCOPE_EXIT` exactly at the switches | PASS (Lancaster, 4 toggles with `freeaim=1`) |
+| D05 | Sniper rifle (Rolling Block/Carcano, if available): aim, change zoom, release | `SCOPE=1` for the whole scope view; `zoom`/`fov` | PASS (Rolling Block) |
+| D06 | Binoculars; photo camera (if available); bow | Expected `SCOPE=0`. If `SCOPE=1`, note it — this is critical | **FAIL for binoculars** (native = 1) → guard added in 0.1.1; camera and bow PASS |
+| D07 | While scoped, open the weapon wheel, switch weapon, close; then open/close without switching | `wheelsel`, `SCOPE`, `ctrl` on open/close | **FAIL** (native stays 1 with the wheel open) → guard added in 0.1.1 |
+| D08 | Quick weapon switch (without the wheel) while scoped | `SCOPE`/`weapon` sequence | NOT RUN (not identifiable in the log) |
+| D09 | Dead Eye outside the scope; then Dead Eye inside the scope, mark and shoot; exit | `deadeye` and `SCOPE` | Outside: PASS. Inside: **INCONCLUSIVE** (see findings) |
+| D10 | Eagle Eye | `eagle`=1? `deadeye`=0? | PASS (`eagle=1`, `deadeye=0`) |
+| D11 | Pause/map; cutscene/dialogue; fast travel or death/reload | `pause`, `ctrl`, `faded`, `fading`, `load` | Pause: script stops ticking (safe). Others: NOT RUN |
+| D12 | Keyboard/mouse and controller (repeat D04 with the other device) | same sequence | Controller: PASS. Keyboard/mouse: NOT RUN |
+| D13 | ~10 min of normal play with enRAGE | no visual regression; `PERF` lines (p95) | PASS (user: no enRAGE or wheel issue; p95 10–15 µs) |
+
+## M1 run 1 — results (2026-11-27)
+
+Build 0.1.0, controller, ~10 min, 431 log lines. Raw log archived in [`evidence/m1-run1-cleanscope-log.txt`](evidence/m1-run1-cleanscope-log.txt) (SHA-256 `9B4450809F475F9FD151429DE1B1ACD269F1A265DB3F2E243AD642074AE149F9`; contains no personal data). Weapon hashes identified by JOAAT: Lancaster Repeater (`WEAPON_REPEATER_WINCHESTER`, `0xA84762EC`), Rolling Block (`0xE1D2B317`), Schofield (`0x7BBD1FF6`), double-barrel and semi-auto shotguns, bow, binoculars, photo camera, knife, lasso.
+
+User's visual report: center dot visible inside the Lancaster and Rolling Block scopes (the problem CleanScope addresses); no dot through the binoculars; no issue with enRAGE or the weapon wheel.
+
+### Findings
+
+| # | Evidence | Conclusion | Action in 0.1.1 |
+|---|---|---|---|
+| F1 | `_IS_PLAYER_IN_SCOPE` = 1 only with the Lancaster, Rolling Block — **and binoculars** (t=138.7–144.1 s). Never with revolver, shotguns, bow, camera or unarmed | Primary signal works for weapon scopes, but cannot tell binoculars apart (camera signals are identical too) | `non_weapon_optic` from the current weapon (binoculars/camera hashes) |
+| F2 | Opening the wheel while scoped (t=189.7–190.9 s) kept the native at 1. `wheelsel` was non-zero only while the wheel was open in every occurrence (starting at the current weapon, even unarmed) | The wheel needs its own guard (the old mod's failure area) | `weapon_wheel_open` = `wheelsel != 0` |
+| F3 | The native rises **0.21–0.30 s before** the scope camera when the rifle is raised (`fpaim=1`, FOV 19.46 Lancaster / 11.50 Rolling Block); 5 quick aim taps produced ~0.1 s native pulses with no scope camera at all; on all 27 exits the native and `fpaim` dropped on the same frame; `fpaim=1` never occurred without the native | The native alone would hide the dot while the conventional reticle is still on screen (FR-03) | `weapon_scope_view` = native **AND** `fpaim` (delays entry only) |
+| F4 | `_IS_SPECIAL_ABILITY_ACTIVE` = 1 during Dead Eye; `_IS_SECONDARY_SPECIAL_ABILITY_ACTIVE` = 1 during Eagle Eye, never together | Dead Eye / Eagle Eye signals confirmed | none needed |
+| F5 | All three Dead Eye activations (t=261–282 s) show native 0, `fpaim=0`, FOV 33.25 (the Lancaster over-the-shoulder aim; its scope is 19.46) and no `SCOPE_ENTER` between 252 and 354 s. The user reports being in the scope and not being taken out of it | Either Dead Eye was triggered from over-the-shoulder aim, or the game swaps the scope camera during Dead Eye and the native reads false. Either way the policy would not act → vanilla (safe fallback). FR-05 inside the scope remains unproven | retest (run 2, step 1) |
+| F6 | One ~12 s window with no ticks (PERF window 240–312 s) while the user paused | Script Hook stops ticking scripts in the pause menu: no effect can run there | none needed |
+| F7 | p95 10–15 µs, p99 ≤ 60 µs, max 1.6 ms (first window, load) | NFR-03 met with margin | none |
+
+### M1 gate status after run 1
+
+| Item | Status |
+|---|---|
+| Weapon-scope detection (Lancaster, Rolling Block) | OK with the native + `fpaim` rule |
+| Binoculars / camera | guard implemented (0.1.1); to confirm in run 2 |
+| Wheel opened from the scope | guard implemented (0.1.1); to confirm in run 2 |
+| Bow, Eagle Eye | OK |
+| Dead Eye inside the scope | **pending** (F5) |
+| Keyboard/mouse; cutscene, death, fast travel | **pending** |
+| enRAGE, wheel behavior, performance | OK |
+
+Known gap: only the two optics seen in game are listed. Other optic variants (e.g. improved binoculars, if they exist in story mode) are not recognized; report any `SCOPE`/`shadow=eligible` line with an unexpected weapon.
+
+## M1 run 2 script (build 0.1.1)
+
+Replace `CleanScope.asi` in the game folder with the new build (the log of run 1 is archived above). Expected: `shadow=eligible` **only** while actually looking through a weapon scope with no wheel open.
+
+1. Lancaster or Rolling Block: aim, **confirm the zoomed scope view (black mask) on screen**, then trigger Dead Eye, mark and shoot, exit. A screenshot inside the scope during Dead Eye helps.
+2. In the scope, open the weapon wheel, browse, close without switching; repeat switching weapon.
+3. Binoculars: look through them for a few seconds.
+4. Repeat D04 (normal aim ↔ scope without releasing aim) with **keyboard/mouse**.
+5. A cutscene or dialogue, and fast travel or death/reload.
 
 **Send:** `CleanScope.log` + the ordered list of actions + visual observations (and screenshots if possible).
 
@@ -84,12 +128,12 @@ Consistent detection (`SCOPE=1` only with a weapon scope, immediate enter/exit, 
 
 ## Reading the log
 
-Format: `TAG t=<s> f=<frame> story load faded fading pause | pvalid dead ctrl | SCOPE wheel optic deadeye eagle | fpaim fullfp freeaim gcam ngame nsess weapon wheelsel zoom fov | action reason shadow`
+Format (0.1.1): `TAG t=<s> f=<frame> story load faded fading pause | pvalid dead ctrl | SCOPE wheel optic deadeye eagle | inscope fpaim fullfp freeaim gcam ngame nsess weapon wheelsel zoom fov | action reason shadow`
 
-- `TAG`: `STATE`, `SCOPE_ENTER`, `SCOPE_EXIT`. One line per discrete state change (zoom/FOV are printed but do not produce lines). Max. 40 lines/s (the excess is counted in "suppressed").
+- `TAG`: `STATE`, `SCOPE_ENTER`, `SCOPE_EXIT` (on the derived `SCOPE`). One line per discrete state change (zoom/FOV are printed but do not produce lines). Max. 40 lines/s (the excess is counted in "suppressed").
 - `?` = unknown/not queried (e.g. scope is not queried while the player is invalid).
-- `wheel` and `optic` are `?` in M1 on purpose: there is no validated signal yet.
-- `action` is always `none` in M1. `shadow` = the reason the policy would still block even with a validated backend (e.g. `weapon_wheel` while the wheel has no validated signal).
+- Since 0.1.1, `SCOPE`, `wheel` and `optic` are **derived** (`src/signal_rules.h`): `SCOPE` = `inscope` (raw `_IS_PLAYER_IN_SCOPE`) AND `fpaim`; `wheel` = `wheelsel != 0`; `optic` = current weapon is binoculars/camera (`?` if the weapon is unknown). In 0.1.0 logs, `SCOPE` was the raw native and `wheel`/`optic` were always `?`.
+- `action` is always `none` in M1. `shadow` = the reason the policy would still block even with a validated backend; `shadow=eligible` marks the frames where a validated backend would hide the dot.
 - `PERF` every 60 s: time per tick (read + decision + log) — p50/p95/p99/max in µs (NFR-03 target: p95 < 100 µs).
 
 Reference hashes (JOAAT of community names; confirm with the log):

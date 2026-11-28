@@ -3,6 +3,7 @@
 
 #include "diagnostics.h"
 #include "scope_policy.h"
+#include "signal_rules.h"
 
 #include <cstdio>
 #include <cstring>
@@ -411,6 +412,79 @@ void test_logger_flicker_guard_reports_dropped_lines() {
 }
 
 // ---------------------------------------------------------------------------
+// Signal rules (M1 in-game evidence, docs/VALIDATION.md)
+// ---------------------------------------------------------------------------
+
+constexpr std::uint32_t kLancasterRepeater = 0xA84762ECU; // WEAPON_REPEATER_WINCHESTER
+constexpr std::uint32_t kRollingBlock = 0xE1D2B317U;      // WEAPON_SNIPERRIFLE_ROLLINGBLOCK
+constexpr std::uint32_t kUnarmed = 0xA2719263U;           // WEAPON_UNARMED
+
+void test_scope_view_needs_native_and_scope_camera() {
+    CHECK(derive_weapon_scope_view(Tri::True, Tri::True) == Tri::True);
+    CHECK(derive_weapon_scope_view(Tri::True, Tri::False) == Tri::False); // rifle still being raised
+    CHECK(derive_weapon_scope_view(Tri::False, Tri::True) == Tri::False);
+    CHECK(derive_weapon_scope_view(Tri::False, Tri::False) == Tri::False);
+}
+
+void test_scope_view_unknown_inputs() {
+    CHECK(derive_weapon_scope_view(Tri::Unknown, Tri::True) == Tri::Unknown);
+    CHECK(derive_weapon_scope_view(Tri::True, Tri::Unknown) == Tri::Unknown);
+    CHECK(derive_weapon_scope_view(Tri::Unknown, Tri::False) == Tri::False); // a known "no" is enough
+}
+
+void test_binoculars_and_camera_are_non_weapon_optics() {
+    CHECK(derive_non_weapon_optic(true, kWeaponKitBinoculars) == Tri::True);
+    CHECK(derive_non_weapon_optic(true, kWeaponKitCamera) == Tri::True);
+}
+
+void test_scoped_weapons_are_not_non_weapon_optics() {
+    CHECK(derive_non_weapon_optic(true, kLancasterRepeater) == Tri::False);
+    CHECK(derive_non_weapon_optic(true, kRollingBlock) == Tri::False);
+}
+
+void test_unknown_weapon_keeps_optic_unknown() {
+    CHECK(derive_non_weapon_optic(false, 0) == Tri::Unknown);
+    CHECK(derive_non_weapon_optic(false, kWeaponKitBinoculars) == Tri::Unknown);
+}
+
+void test_wheel_open_from_highlighted_item() {
+    CHECK(derive_weapon_wheel_open(0) == Tri::False);
+    CHECK(derive_weapon_wheel_open(kUnarmed) == Tri::True); // wheel opened while unarmed
+    CHECK(derive_weapon_wheel_open(kRollingBlock) == Tri::True);
+}
+
+// Builds a snapshot the way the bridge does, from raw M1-log values.
+GameSnapshot from_raw(Tri in_scope, Tri fp_aim, std::uint32_t weapon, std::uint32_t wheel_highlighted) {
+    GameSnapshot s = eligible_scope_view();
+    s.tel_in_scope_native = in_scope;
+    s.tel_first_person_aim_cam = fp_aim;
+    s.tel_weapon_hash = weapon;
+    s.tel_wheel_highlighted = wheel_highlighted;
+    s.weapon_scope_view = derive_weapon_scope_view(in_scope, fp_aim);
+    s.non_weapon_optic = derive_non_weapon_optic(weapon != 0, weapon);
+    s.weapon_wheel_open = derive_weapon_wheel_open(wheel_highlighted);
+    return s;
+}
+
+void test_m1_log_lancaster_scope_view_is_eligible() { // t=222.188: SCOPE=1 fpaim=1 fov=19.46
+    CHECK(hides(approved_backend(), from_raw(Tri::True, Tri::True, kLancasterRepeater, 0)));
+}
+
+void test_m1_log_raising_rifle_is_not_scope_view() { // t=96.091: SCOPE=1 fpaim=0 fov=40.02
+    CHECK_BLOCKED(approved_backend(), from_raw(Tri::True, Tri::False, kLancasterRepeater, 0), Reason::NotInScope);
+}
+
+void test_m1_log_binoculars_are_blocked() { // t=139.303: SCOPE=1 fpaim=1 weapon=binoculars
+    CHECK_BLOCKED(approved_backend(), from_raw(Tri::True, Tri::True, kWeaponKitBinoculars, 0),
+                  Reason::NonWeaponOptic);
+}
+
+void test_m1_log_wheel_from_scope_is_blocked() { // t=189.744: SCOPE=1 fpaim=1 wheelsel=ROLLINGBLOCK
+    CHECK_BLOCKED(approved_backend(), from_raw(Tri::True, Tri::True, kRollingBlock, kRollingBlock),
+                  Reason::WeaponWheel);
+}
+
+// ---------------------------------------------------------------------------
 // Timing
 // ---------------------------------------------------------------------------
 
@@ -480,6 +554,16 @@ int main() {
     test_logger_ignores_float_only_changes();
     test_logger_tags_scope_exit_with_shadow_reason();
     test_logger_flicker_guard_reports_dropped_lines();
+    test_scope_view_needs_native_and_scope_camera();
+    test_scope_view_unknown_inputs();
+    test_binoculars_and_camera_are_non_weapon_optics();
+    test_scoped_weapons_are_not_non_weapon_optics();
+    test_unknown_weapon_keeps_optic_unknown();
+    test_wheel_open_from_highlighted_item();
+    test_m1_log_lancaster_scope_view_is_eligible();
+    test_m1_log_raising_rifle_is_not_scope_view();
+    test_m1_log_binoculars_are_blocked();
+    test_m1_log_wheel_from_scope_is_blocked();
     test_perf_reporter_waits_for_period();
     test_tick_timer_percentiles();
     test_tick_timer_boundaries();

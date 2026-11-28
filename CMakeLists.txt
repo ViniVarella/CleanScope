@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(CleanScope VERSION 0.1.0 LANGUAGES CXX)
+project(CleanScope VERSION 0.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,7 @@ endfunction()
 # ---------------------------------------------------------------------------
 add_library(cleanscope_core STATIC
     src/scope_policy.cpp
+    src/signal_rules.cpp
     src/diagnostics.cpp
 )
 target_include_directories(cleanscope_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")

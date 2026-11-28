@@ -30,16 +30,17 @@ struct GameSnapshot {
     Tri player_dead = Tri::Unknown;
     Tri player_control = Tri::Unknown;    // false in cutscenes / scripted control loss
 
-    // Scope / UI
-    Tri weapon_scope_view = Tri::Unknown; // primary candidate: _IS_PLAYER_IN_SCOPE
-    Tri weapon_wheel_open = Tri::Unknown; // no validated source yet (M1)
-    Tri non_weapon_optic = Tri::Unknown;  // binoculars / camera; not yet derivable (M1)
+    // Scope / UI (derived in signal_rules.h from M1 in-game evidence)
+    Tri weapon_scope_view = Tri::Unknown; // _IS_PLAYER_IN_SCOPE AND first-person aim camera
+    Tri weapon_wheel_open = Tri::Unknown; // highlighted wheel item != 0
+    Tri non_weapon_optic = Tri::Unknown;  // current weapon is binoculars / photo camera
 
     // Abilities
     Tri dead_eye = Tri::Unknown;          // candidate: _IS_SPECIAL_ABILITY_ACTIVE
     Tri eagle_eye = Tri::Unknown;         // candidate: _IS_SECONDARY_SPECIAL_ABILITY_ACTIVE
 
-    // Telemetry
+    // Telemetry (raw inputs of the derived fields above are kept for the log)
+    Tri tel_in_scope_native = Tri::Unknown; // raw _IS_PLAYER_IN_SCOPE
     Tri tel_first_person_aim_cam = Tri::Unknown;
     Tri tel_full_first_person = Tri::Unknown;
     Tri tel_free_aiming = Tri::Unknown;
@@ -61,7 +62,7 @@ struct TriField {
     bool starts_log_group; // log prints "|" before this field
 };
 
-constexpr std::size_t kTriFieldCount = 19;
+constexpr std::size_t kTriFieldCount = 20;
 const std::array<TriField, kTriFieldCount>& tri_fields() noexcept;
 
 // Build/session configuration of the effect. All defaults are the safe ones.

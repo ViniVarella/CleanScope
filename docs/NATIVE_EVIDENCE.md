@@ -1,6 +1,6 @@
 # CleanScope — Native evidence
 
-Updated 2026-11-27 (M1). **No native has been executed in RDR2 by the agent.** The statuses below cover only name/hash/signature; behavior depends on in-game validation (VALIDATION.md).
+Updated 2026-11-27 (M1 run 1). The agent never runs the game; in-game behavior comes from the user's M1 run 1 (RDR2 1.0.1491.50, Script Hook 1.0.0.1, controller) — see VALIDATION.md, findings F1–F7. **IN-GAME OK** = behavior confirmed by that run.
 
 ## Sources
 
@@ -15,19 +15,19 @@ Status: **SIG-OK** = hash and arity in the SDK + name/signature in the NDB · **
 
 | Native (NDB) | Hash | Name in SDK | NDB signature | Status | Use in M1 |
 |---|---|---|---|---|---|
-| `PLAYER::_IS_PLAYER_IN_SCOPE` | `0x04D7F33640662FA2` | `PLAYER::_0x04D7F33640662FA2(Any)` → BOOL | `BOOL(Player)` | SIG-OK · IN-GAME PENDING | **Primary signal** `SCOPE` |
-| `PLAYER::_IS_SPECIAL_ABILITY_ACTIVE` | `0xB16223CB7DA965F0` | `_0xB16223CB7DA965F0(Any)` | `BOOL(Player)` | SIG-OK · PENDING (Dead Eye vs Eagle Eye) | `deadeye` |
-| `PLAYER::_IS_SECONDARY_SPECIAL_ABILITY_ACTIVE` | `0x45AB66D02B601FA7` | `_0x45AB66D02B601FA7(Any)` | `BOOL(Player)` | SIG-OK · PENDING (hypothesis: Eagle Eye) | `eagle` |
-| `CAM::IS_FIRST_PERSON_AIM_CAM_ACTIVE` | `0xF63134C54B6EC212` | same name | `BOOL()` | SIG-OK | telemetry `fpaim` |
+| `PLAYER::_IS_PLAYER_IN_SCOPE` | `0x04D7F33640662FA2` | `PLAYER::_0x04D7F33640662FA2(Any)` → BOOL | `BOOL(Player)` | SIG-OK · IN-GAME OK for weapon scopes; **also true for binoculars** (F1), **stays true with the wheel open** (F2), rises 0.2–0.3 s before the scope camera (F3) | raw `inscope`; input of `SCOPE` |
+| `PLAYER::_IS_SPECIAL_ABILITY_ACTIVE` | `0xB16223CB7DA965F0` | `_0xB16223CB7DA965F0(Any)` | `BOOL(Player)` | SIG-OK · IN-GAME OK = Dead Eye (F4) | `deadeye` |
+| `PLAYER::_IS_SECONDARY_SPECIAL_ABILITY_ACTIVE` | `0x45AB66D02B601FA7` | `_0x45AB66D02B601FA7(Any)` | `BOOL(Player)` | SIG-OK · IN-GAME OK = Eagle Eye (F4) | `eagle` |
+| `CAM::IS_FIRST_PERSON_AIM_CAM_ACTIVE` | `0xF63134C54B6EC212` | same name | `BOOL()` | SIG-OK · IN-GAME OK: 1 exactly while the scope (or binocular) view is rendered; never 1 without `inscope` (F3) | `fpaim`; input of `SCOPE` |
 | `CAM::_IS_IN_FULL_FIRST_PERSON_MODE` | `0xD1BA66940E94C547` | `_0xD1BA66940E94C547()` → Any | `BOOL()` | SIG-OK | telemetry `fullfp` |
 | `CAM::GET_FIRST_PERSON_AIM_CAM_ZOOM_FACTOR` | `0xB4132CA1B0EE1365` | `_GET_GAMEPLAY_CAM_ZOOM()` → float | `float()` | SIG-OK (name differs) | telemetry `zoom` |
 | `CAM::GET_FINAL_RENDERED_CAM_FOV` | `0x04AF77971E508F6A` | `_0x04AF77971E508F6A()` → float | `float()` | SIG-OK | telemetry `fov` |
 | `CAM::IS_GAMEPLAY_CAM_RENDERING` | `0x8660EA714834E412` | same | `BOOL()` | SIG-OK | telemetry `gcam` |
 | `PLAYER::IS_PLAYER_FREE_AIMING` | `0x936F967D4BE1CE9D` | same | `BOOL(Player)` | SIG-OK | telemetry `freeaim` |
-| `HUD::_HUD_GET_INVENTORY_WHEEL_CURRENTLY_HIGHLIGHTED` | `0x9C409BBC492CB5B1` | `UI::_0x9C409BBC492CB5B1()` → Any | `Hash()`; NDB: "only works while the wheel is open" | SIG-OK · PENDING | telemetry `wheelsel` (weapon-wheel signal candidate) |
-| `WEAPON::GET_CURRENT_PED_WEAPON` | `0x3A87E44BB9A01D54` | `(Ped, Hash*, BOOL, Any, BOOL)` | `(Ped, Hash*, BOOL p2, int attachPoint, BOOL p4)` | SIG-OK; `p2`/`p4` have no documented semantics | telemetry `weapon`; called with `TRUE, 0 (HAND_PRIMARY), FALSE` |
-| `NETWORK::NETWORK_IS_GAME_IN_PROGRESS` | `0x10FAB35428CCC9D7` | same | `BOOL()` | SIG-OK · PENDING in story mode | `story` (with the next one) |
-| `NETWORK::NETWORK_IS_SESSION_STARTED` | `0x9DE624D2FC4B603F` | same | `BOOL()` | SIG-OK · PENDING | `story` |
+| `HUD::_HUD_GET_INVENTORY_WHEEL_CURRENTLY_HIGHLIGHTED` | `0x9C409BBC492CB5B1` | `UI::_0x9C409BBC492CB5B1()` → Any | `Hash()`; NDB: "only works while the wheel is open" | SIG-OK · IN-GAME OK: non-zero only while the wheel is open, starting at the current weapon (F2) | `wheelsel`; input of `wheel` |
+| `WEAPON::GET_CURRENT_PED_WEAPON` | `0x3A87E44BB9A01D54` | `(Ped, Hash*, BOOL, Any, BOOL)` | `(Ped, Hash*, BOOL p2, int attachPoint, BOOL p4)` | SIG-OK; `p2`/`p4` have no documented semantics · IN-GAME OK: hashes match the weapons used (incl. binoculars `0xF6687C5A`, camera `0xC3662B7D`) | `weapon`; input of `optic`; called with `TRUE, 0 (HAND_PRIMARY), FALSE` |
+| `NETWORK::NETWORK_IS_GAME_IN_PROGRESS` | `0x10FAB35428CCC9D7` | same | `BOOL()` | SIG-OK · IN-GAME OK: 0 throughout story mode | `story` (with the next one) |
+| `NETWORK::NETWORK_IS_SESSION_STARTED` | `0x9DE624D2FC4B603F` | same | `BOOL()` | SIG-OK · IN-GAME OK: 0 throughout story mode | `story` |
 | `DLC::GET_IS_LOADING_SCREEN_ACTIVE` | `0x71D4BF5890659B0C` | `DLC2::` same name | `BOOL()` | SIG-OK | `load` |
 | `CAM::IS_SCREEN_FADED_OUT` | `0xF5472C80DF2FF847` | same | `BOOL()` | SIG-OK | `faded` |
 | `CAM::IS_SCREEN_FADING_OUT` / `IS_SCREEN_FADING_IN` | `0x02F39BEFE7B88D00` / `0x0CECCC63FFA2EF24` | same | `BOOL()` | SIG-OK | `fading` |
@@ -64,10 +64,12 @@ Loader API (not natives): `scriptRegister`, `scriptUnregister`, `scriptWait` (`W
 | Context `HUD_CTX_FIREFIGHT_CUTSCENE` | JOAAT `0x675A0CCC` | Secondary M2 hypothesis. |
 | `_ENABLE_HUD_CONTEXT` / `_DISABLE_HUD_CONTEXT` | `0x4CC5F2FC1332577F` / `0x8BC7C1F929D07BF3` | Rejected for the main solution (persistent), SPEC §4.2. |
 
-## Signals M1 must clarify
+## Signals M1 had to clarify — answers from run 1
 
-1. `_IS_PLAYER_IN_SCOPE`: 1 only with a weapon scope? What about binoculars/camera/bow/iron sights/first person? Latency during transitions?
-2. Weapon wheel: is `wheelsel` ≠ 0 only while the wheel is open? Does `SCOPE` drop to 0 when the wheel opens?
-3. `_IS_SPECIAL_ABILITY_ACTIVE` = Dead Eye and `_IS_SECONDARY_…` = Eagle Eye?
-4. `NETWORK_IS_GAME_IN_PROGRESS`/`SESSION_STARTED` = 0 in story mode (otherwise the session detector needs another signal)?
-5. `ctrl` = 0 in cutscenes, dialogues and the wheel?
+1. `_IS_PLAYER_IN_SCOPE`: 1 with weapon scopes (Lancaster, Rolling Block) and **binoculars**; 0 with camera, bow, iron sights, first person and unarmed. Rises 0.2–0.3 s before the scope camera; drops on the same frame on exit. → guards `optic` and `SCOPE = inscope AND fpaim` (`src/signal_rules.h`).
+2. Weapon wheel: `wheelsel` ≠ 0 only while the wheel is open; `inscope` does **not** drop when the wheel opens. → guard `wheel`.
+3. Yes: `_IS_SPECIAL_ABILITY_ACTIVE` = Dead Eye, `_IS_SECONDARY_…` = Eagle Eye.
+4. Yes: both 0 throughout story mode.
+5. `ctrl` = 0 during the load fade-in; cutscenes/dialogues not tested yet; the wheel does not change `ctrl`.
+
+Still open: Dead Eye **inside** the scope (VALIDATION F5) and whether `fpaim` stays 1 there; whether `wheelsel` changes on the very frame the wheel opens (one-frame lag would matter only once an effect exists — check in M2).

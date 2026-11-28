@@ -58,11 +58,13 @@ Close the game, delete `CleanScope.asi` and `CleanScope.log`, start again. The m
 
 ```
 src/scope_policy.*   pure decision (no SDK), tri-state values with "unknown"
+src/signal_rules.*   pure rules deriving the scope/wheel/optic guards from raw signals (M1 evidence)
 src/game_bridge.*    the only code that calls natives (SnapshotReader; read-only in M1)
 src/diagnostics.*    StateChangeLogger (change-driven log, LineRateLimiter) and PerfReporter
 src/entry.cpp        DllMain/ScriptMain following the SDK samples
 tests/               CTest suite for the policy and diagnostics
 docs/                PREFLIGHT, NATIVE_EVIDENCE, VALIDATION, PROMPT_CLAUDE_CODE (session prompt)
+docs/evidence/       raw in-game logs referenced by VALIDATION
 .clang-tidy          quality profile (picked up by CLion automatically)
 ```
 
@@ -71,7 +73,7 @@ Static analysis: CLion applies the repository `.clang-tidy`. From the command li
 ## Known limitations
 
 - No visual effect yet (M1). Requirements FR-02/FR-05 are pending.
-- The weapon wheel and binoculars/camera have no validated signal yet; the policy blocks any mutation while they are unknown.
+- Scope, weapon-wheel and binoculars/camera guards are derived from the first in-game run (see `docs/VALIDATION.md`); Dead Eye inside the scope, keyboard/mouse and cutscenes are still being validated. The policy blocks any mutation while a signal is unknown.
 - Story mode only. Do not use in Red Dead Online/RedM.
 
 ## License

@@ -4,6 +4,7 @@
 // catalogued community name. Only read-only natives are called.
 
 #include "game_bridge.h"
+#include "signal_rules.h"
 
 #include <main.h>
 #include <natives.h>
@@ -33,7 +34,9 @@ public:
         read_player_state();
         if (!player_alive()) return snapshot_;
         read_scope_and_abilities(); // camera/scope natives only for a valid, alive player
+        read_weapon_and_wheel();
         read_telemetry();
+        derive_guards();
         return snapshot_;
     }
 
@@ -71,24 +74,33 @@ private:
 
     void read_scope_and_abilities() {
         const auto player_arg = static_cast<DWORD>(player_);
-        snapshot_.weapon_scope_view = to_tri(PLAYER::_0x04D7F33640662FA2(player_arg)); // _IS_PLAYER_IN_SCOPE
+        snapshot_.tel_in_scope_native = to_tri(PLAYER::_0x04D7F33640662FA2(player_arg));    // _IS_PLAYER_IN_SCOPE
+        snapshot_.tel_first_person_aim_cam = to_tri(CAM::IS_FIRST_PERSON_AIM_CAM_ACTIVE()); // 0xF63134C54B6EC212
         snapshot_.dead_eye = to_tri(PLAYER::_0xB16223CB7DA965F0(player_arg));          // _IS_SPECIAL_ABILITY_ACTIVE
         snapshot_.eagle_eye = to_tri(PLAYER::_0x45AB66D02B601FA7(player_arg)); // _IS_SECONDARY_SPECIAL_ABILITY_ACTIVE
-        // weapon_wheel_open and non_weapon_optic have no validated source yet: they stay
-        // Unknown, which keeps the policy blocked.
+    }
+
+    void read_weapon_and_wheel() {
+        snapshot_.tel_weapon_hash = read_current_weapon();
+        snapshot_.tel_wheel_highlighted =
+            static_cast<std::uint32_t>(UI::_0x9C409BBC492CB5B1()); // _HUD_GET_INVENTORY_WHEEL_CURRENTLY_HIGHLIGHTED
     }
 
     void read_telemetry() {
-        snapshot_.tel_first_person_aim_cam = to_tri(CAM::IS_FIRST_PERSON_AIM_CAM_ACTIVE()); // 0xF63134C54B6EC212
         snapshot_.tel_full_first_person = tri_from_bool(CAM::_0xD1BA66940E94C547() != 0); // _IS_IN_FULL_FIRST_PERSON_MODE
         snapshot_.tel_free_aiming = to_tri(PLAYER::IS_PLAYER_FREE_AIMING(player_));         // 0x936F967D4BE1CE9D
         snapshot_.tel_gameplay_cam_rendering = to_tri(CAM::IS_GAMEPLAY_CAM_RENDERING());   // 0x8660EA714834E412
         snapshot_.tel_aim_zoom = CAM::_GET_GAMEPLAY_CAM_ZOOM(); // 0xB4132CA1B0EE1365 GET_FIRST_PERSON_AIM_CAM_ZOOM_FACTOR
         snapshot_.tel_final_fov = CAM::_0x04AF77971E508F6A();   // GET_FINAL_RENDERED_CAM_FOV
         snapshot_.tel_cam_floats_valid = true;
-        snapshot_.tel_wheel_highlighted =
-            static_cast<std::uint32_t>(UI::_0x9C409BBC492CB5B1()); // _HUD_GET_INVENTORY_WHEEL_CURRENTLY_HIGHLIGHTED
-        snapshot_.tel_weapon_hash = read_current_weapon();
+    }
+
+    // Policy guards from raw signals; the rules and their evidence live in signal_rules.h.
+    void derive_guards() noexcept {
+        snapshot_.weapon_scope_view =
+            derive_weapon_scope_view(snapshot_.tel_in_scope_native, snapshot_.tel_first_person_aim_cam);
+        snapshot_.non_weapon_optic = derive_non_weapon_optic(snapshot_.tel_weapon_hash != 0, snapshot_.tel_weapon_hash);
+        snapshot_.weapon_wheel_open = derive_weapon_wheel_open(snapshot_.tel_wheel_highlighted);
     }
 
     [[nodiscard]] std::uint32_t read_current_weapon() const {
