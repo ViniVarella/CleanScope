@@ -4,9 +4,9 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.1.2 — **M1 diagnostic, revision 3** (read-only; no HUD effect compiled in; guards from M1 run 1; log tag fix from run 2) |
+| Version | 0.1.3 — **M1 diagnostic, revision 4** (read-only; no HUD effect compiled in; guards from M1 runs 1–2; optic variants from the game scripts) |
 | Artifact | `build/CleanScope.asi` (Release x64, static CRT) |
-| SHA-256 | `98AF770F58FFD03595DA7E6E3EBB0B1C4D8C1B4969BFD11CB5CD246D07DA8E7A` (build of 2026-11-27; changes on every relink because the MSVC linker embeds a timestamp) |
+| SHA-256 | `B2FB1174F8D7CC4C94A0C35942231CB20832AF6647CC1C8428FBFDE6931CFA52` (build of 2026-11-27; changes on every relink because the MSVC linker embeds a timestamp) |
 | Toolchain | MSVC 19.52.37029 (Build Tools 2026), CMake 4.4.2, Ninja 1.13.2, Script Hook RDR2 SDK 1.0.1207.73 |
 | Game / runtime | RDR2 **1.0.1491.50** (Steam), Script Hook RDR2 runtime **1.0.0.1** (from `CleanScope.log`; SDK `getGameVersion()` = 0) |
 | Other mods | enRAGE + ASI loader (versions not recorded) |
@@ -23,6 +23,7 @@
 | 2026-11-27 (Clean Code review) | `build` and `build-tests`, Release | `444 checks, 0 failures` — PASS (33 tests; includes `TickTimer`/rate-limiter boundaries, log layout and field-table uniqueness) |
 | 2026-11-27 (0.1.1, M1 guards) | `build`, Release | `503 checks, 0 failures` — PASS (43 tests; adds `signal_rules` and scenarios replayed from the M1 run 1 log); clang-tidy 0; no HUD-mutating native in the binary |
 | 2026-11-27 (0.1.2, log tag fix) | `build`, Release | `507 checks, 0 failures` — PASS (44 tests; `0 <-> ?` is no longer tagged as a scope enter/exit); clang-tidy 0; no HUD-mutating native in the binary |
+| 2026-11-27 (0.1.3, optic variants) | `build`, Release | `509 checks, 0 failures` — PASS (45 tests; Refined Binoculars / Advanced Camera blocked); clang-tidy 0; no HUD-mutating native in the binary |
 
 Unit tests do not prove how the natives behave.
 
@@ -151,7 +152,7 @@ Defect found: the log tagged `SCOPE=0 → ?` (death while not scoped, t=271.472)
 **M1 gate: PASS** — scope detection is consistent in every relevant situation tested, with no regression reported. Residual risks carried into M2:
 
 - The diagnostic log is change-driven, so it cannot prove that `wheel` turns on in the **exact frame** the wheel appears; M2 must check visually that the dot never disappears with the wheel on screen.
-- Only the two optics seen in game are recognized (binoculars `0xF6687C5A`, camera `0xC3662B7D`).
+- Optics recognized: the two seen in game plus the "Refined Binoculars" / "Advanced Camera" variants named in the story-mode scripts (0.1.3, see NATIVE_EVIDENCE.md). Any other optic would show up as `SCOPE=1` with `optic=0` in the log.
 - Dead Eye inside the scope stays vanilla unless M2 proves a backend that keeps every Dead Eye mark.
 - Cutscenes and fast travel were not exercised separately from the death/respawn sequence.
 

@@ -7,6 +7,8 @@ Updated 2026-11-27 (M1 run 1). The agent never runs the game; in-game behavior c
 - **[SDK]** local `sdk/inc/natives.h` — Script Hook RDR2 SDK v1.0.1207.73 (hash and argument count).
 - **[NDB]** alloc8or RDR3 NativeDB, `natives.json` (https://github.com/alloc8or/rdr3-nativedb-data), downloaded on 2026-11-27 and queried locally (name, namespace, types, comments).
 - **[Sample]** `sdk/samples/Pools/script.cpp` (official use of `PLAYER_ID`, `PLAYER_PED_ID`, `DOES_ENTITY_EXIST`, `IS_PLAYER_CONTROL_ON` as a cutscene guard).
+- **[Scripts]** Rockstar's story-mode game scripts for build **1.0.1491.50** (the user's build), decompiled by the community: [Halen84/RDR3-Decompiled-Scripts](https://github.com/Halen84/RDR3-Decompiled-Scripts) (no license; read for reference only — nothing is copied into this repository). Shallow clone of 2026-11-27, 1,640 files.
+- **[Discoveries]** [femga/rdr3_discoveries](https://github.com/femga/rdr3_discoveries): `databindings/hudcontexts/README.md` (HUD slots per context) and `graphics/HUD/hud_presets/hud_presets.lua` (context names with hashes). Clone of 2026-11-27.
 - SPEC references [R3–R7] — discovery sources, not a contract.
 
 Status: **SIG-OK** = hash and arity in the SDK + name/signature in the NDB · **NDB-ONLY** = missing from the local SDK · **IN-GAME PENDING** = semantics not proven.
@@ -55,13 +57,30 @@ Loader API (not natives): `scriptRegister`, `scriptUnregister`, `scriptWait` (`W
 | `UIAPPS::IS_UIAPP_ACTIVE_BY_HASH` `0x25B7A0206BDFAC76` | Signature OK, but there is no evidence that the weapon wheel is a "uiapp", nor of the correct name/hash. Parameters must not be guessed. |
 | Dedicated cutscene natives (`IS_CUTSCENE_ACTIVE` etc.) | Not found in the NDB with a confirmed signature; `IS_PLAYER_CONTROL_ON` (used by the official sample) covers the case for now. |
 
+## How Rockstar's own scripts do it (research, 2026-11-27)
+
+Counts over the 1.0.1491.50 decompiled story-mode scripts. Identifiers and file:line references only.
+
+| Question | Evidence | Consequence for CleanScope |
+|---|---|---|
+| How do the scripts detect "looking through an optic"? | `_IS_PLAYER_IN_SCOPE` is **never** used (0 calls, also not by hash). `CAMERA::IS_FIRST_PERSON_AIM_CAM_ACTIVE()` is used **329** times | Matches M1 finding F3: the aim camera is the reliable "view is rendered" signal; CleanScope already requires it |
+| How do they detect binoculars? | Dozens of ambient scripts (e.g. `beat_*`, `ambush_*`) test *current weapon == `WEAPON_KIT_BINOCULARS` AND `IS_FIRST_PERSON_AIM_CAM_ACTIVE()`* | Same rule as CleanScope's `non_weapon_optic` + `SCOPE` (F1), now independently confirmed |
+| How do they detect a sniper scope? | `ambient_load.c:801`: *`WEAPON::_IS_WEAPON_SNIPER(weapon)` AND `IS_FIRST_PERSON_AIM_CAM_ACTIVE()`* | Not adopted: the Lancaster Repeater's scope is not a "sniper" weapon, so this would exclude valid scopes (SPEC §5.2) |
+| Which optic weapons exist in story mode? | `WEAPON_KIT_BINOCULARS` (2,409 refs), `WEAPON_KIT_CAMERA` (1,334), `WEAPON_KIT_BINOCULARS_IMPROVED` and `WEAPON_KIT_CAMERA_ADVANCED` (2 refs each, `main.c`, display names "Refined Binoculars" / "Advanced Camera") | Both variants added to the optic guard in 0.1.3 (`0x627E18AE`, `0x13D606D3`, JOAAT of the names) |
+| Is there a native dedicated to the reticle? | No script calls any native with `RETICLE` in its name | The HUD-context route of SPEC §4.2 remains the only candidate |
+| How are HUD contexts used? | `_ENABLE_HUD_CONTEXT_THIS_FRAME` 986 calls (e.g. `HUD_CTX_IN_MISSION_CUTSCENE` 650, `HUD_CTX_SCRIPTED_PLAYER_CONTROL_DISABLED` 217), always inside per-frame update functions; persistent `_ENABLE_HUD_CONTEXT` 2,813 / `_DISABLE_HUD_CONTEXT` 4,742 | Per-frame re-enabling is the standard pattern, consistent with a one-frame effect (still to be proven in game, M2) |
+| `HUD_CTX_MINIGAME_SHOOTING` (SPEC's first M2 candidate) | Listed by [Discoveries] with only `RETICLE` hidden; hash `0xB32DA298` (matches our JOAAT). **Never used** by any story-mode script of this build | Exists in the game data but is unexercised by Rockstar in story mode — unknown side effects |
+| `HUD_CTX_FIREFIGHT_CUTSCENE` (second candidate) | Listed with only `RETICLE` hidden; hash `0x675A0CCC` (matches). Used in story missions: per frame once (`native_son2.c:55553`, during a scripted camera sequence) and persistently enabled/disabled in `finale1`, `marston8`, `native3`, `sadie4` | Exercised by Rockstar in story mode, including the per-frame form |
+
+**Proposal for M2 (needs the user's approval, SPEC §4.2 sets the order):** test `HUD_CTX_FIREFIGHT_CUTSCENE` first, because Rockstar uses it in story mode and in its per-frame form; keep `HUD_CTX_MINIGAME_SHOOTING` as the second candidate. Neither source proves that the `RETICLE` slot contains only the center dot and not the scope crosshair — that remains the key M2 visual check.
+
 ## Effect (hiding) — NOT implemented (M1 gate)
 
 | Candidate | Hash | Status |
 |---|---|---|
 | `HUD::_ENABLE_HUD_CONTEXT_THIS_FRAME(Hash)` | `0xC9CAEAEEC1256E54` | SIG-OK (SDK `UI::_0xC9CAEAEEC1256E54(Any)`, NDB `void(Hash component)`). **Not called.** Absent from the M1 binary. |
-| Context `HUD_CTX_MINIGAME_SHOOTING` | JOAAT `0xB32DA298` | Hash computed locally (JOAAT checked against `WEAPON_UNARMED = 0xA2719263`). M2 hypothesis [R7]. |
-| Context `HUD_CTX_FIREFIGHT_CUTSCENE` | JOAAT `0x675A0CCC` | Secondary M2 hypothesis. |
+| Context `HUD_CTX_MINIGAME_SHOOTING` | JOAAT `0xB32DA298` | Hash computed locally and confirmed by [Discoveries]. M2 hypothesis [R7]; unused by story-mode scripts (see above). |
+| Context `HUD_CTX_FIREFIGHT_CUTSCENE` | JOAAT `0x675A0CCC` | Hash confirmed by [Discoveries]. M2 hypothesis; used by Rockstar in story missions (see above). |
 | `_ENABLE_HUD_CONTEXT` / `_DISABLE_HUD_CONTEXT` | `0x4CC5F2FC1332577F` / `0x8BC7C1F929D07BF3` | Rejected for the main solution (persistent), SPEC §4.2. |
 
 ## Signals M1 had to clarify — answers from run 1

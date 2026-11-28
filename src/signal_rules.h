@@ -8,10 +8,13 @@
 
 namespace cleanscope {
 
-// Weapon hashes observed in the M1 log (2026-11-27, RDR2 1.0.1491.50) and matching the
-// JOAAT of their community names. Only optics actually seen in game are listed.
-constexpr std::uint32_t kWeaponKitBinoculars = 0xF6687C5AU; // WEAPON_KIT_BINOCULARS
-constexpr std::uint32_t kWeaponKitCamera = 0xC3662B7DU;     // WEAPON_KIT_CAMERA
+// Non-weapon optics. The first two were observed in the M1 logs (RDR2 1.0.1491.50); the
+// variants are named in the game's story-mode scripts of the same build ("Refined
+// Binoculars", "Advanced Camera" — see docs/NATIVE_EVIDENCE.md). All are JOAAT of the name.
+constexpr std::uint32_t kWeaponKitBinoculars = 0xF6687C5AU;         // WEAPON_KIT_BINOCULARS
+constexpr std::uint32_t kWeaponKitBinocularsImproved = 0x627E18AEU; // WEAPON_KIT_BINOCULARS_IMPROVED
+constexpr std::uint32_t kWeaponKitCamera = 0xC3662B7DU;             // WEAPON_KIT_CAMERA
+constexpr std::uint32_t kWeaponKitCameraAdvanced = 0x13D606D3U;     // WEAPON_KIT_CAMERA_ADVANCED
 
 // Weapon scope view = _IS_PLAYER_IN_SCOPE AND the first-person aim camera is rendering.
 // Evidence: the native turns true ~0.2-0.3 s before the scope camera while the rifle is

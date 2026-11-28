@@ -447,6 +447,11 @@ void test_binoculars_and_camera_are_non_weapon_optics() {
     CHECK(derive_non_weapon_optic(true, kWeaponKitCamera) == Tri::True);
 }
 
+void test_optic_variants_from_game_scripts() {
+    CHECK(derive_non_weapon_optic(true, kWeaponKitBinocularsImproved) == Tri::True); // Refined Binoculars
+    CHECK(derive_non_weapon_optic(true, kWeaponKitCameraAdvanced) == Tri::True);     // Advanced Camera
+}
+
 void test_scoped_weapons_are_not_non_weapon_optics() {
     CHECK(derive_non_weapon_optic(true, kLancasterRepeater) == Tri::False);
     CHECK(derive_non_weapon_optic(true, kRollingBlock) == Tri::False);
@@ -568,6 +573,7 @@ int main() {
     test_scope_view_needs_native_and_scope_camera();
     test_scope_view_unknown_inputs();
     test_binoculars_and_camera_are_non_weapon_optics();
+    test_optic_variants_from_game_scripts();
     test_scoped_weapons_are_not_non_weapon_optics();
     test_unknown_weapon_keeps_optic_unknown();
     test_wheel_open_from_highlighted_item();
